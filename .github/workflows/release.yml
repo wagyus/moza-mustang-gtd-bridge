@@ -1,0 +1,74 @@
+name: Release
+
+# Builds the Windows app and the console bridge, then publishes them as a GitHub release.
+# Trigger: push a tag like v0.1.0 (git tag v0.1.0 && git push origin v0.1.0),
+# or run it by hand from the Actions tab and enter the tag.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create, e.g. v0.1.0'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Version from tag
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v(\d+\.\d+\.\d+)') { throw "Tag '$env:TAG' must look like v1.2.3" }
+          "VERSION=$($Matches[1])" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Publish app and console bridge
+        shell: pwsh
+        run: |
+          $common = @('-c', 'Release', '-r', 'win-x64', '--self-contained', 'true',
+                      '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true',
+                      '-p:EnableCompressionInSingleFile=true', "-p:Version=$env:VERSION")
+          dotnet publish app/MozaMustangBridge.csproj @common -o out/app
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet publish bridge/MozaWheelBridge.csproj @common -o out/console
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item out/app/MozaMustangBridge.exe "dist/MozaMustangBridge-$env:TAG-win-x64.exe"
+          Copy-Item out/console/MozaWheelBridge.exe "dist/MozaWheelBridge-console-$env:TAG-win-x64.exe"
+          Get-ChildItem dist | ForEach-Object { "{0}  {1:N1} MB" -f $_.Name, ($_.Length / 1MB) }
+
+      - name: Create release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = @"
+          ## Downloads
+
+          - **MozaMustangBridge-$env:TAG-win-x64.exe**: the Windows app. Use this one unless you need the console version.
+          - **MozaWheelBridge-console-$env:TAG-win-x64.exe**: the same bridge as a console program.
+
+          Both are single self-contained files, so you don't need to install .NET.
+
+          ## Before you start
+
+          1. Install [vJoy](https://github.com/BrunnerInnovation/vJoy/releases). In *Configure vJoy*, set device 1 to **128 buttons** with axes **RX, RY and Z**.
+          2. Close Pit House and its background services. The app offers to close them for you.
+
+          See the [README](https://github.com/${{ github.repository }}#quick-start-windows-app) for details.
+
+          > These builds are **not code-signed**, so Windows SmartScreen may show "Windows protected your PC". Click **More info**, then **Run anyway**. Or build from source.
+          > This is an unofficial project, not affiliated with MOZA Racing.
+          "@
+          gh release create $env:TAG dist/*.exe --title "$env:TAG" --notes $notes --target $env:GITHUB_SHA
