@@ -1,0 +1,100 @@
+# MOZA wheel protocol notes (Mustang GTD / W20 on the Universal Hub)
+
+Everything here was learned by watching the bus passively and by sending carefully chosen requests through the Universal Hub's serial port. It was verified on one wheel: the Mustang GTD, model W20. Other MOZA wheels most likely use the same framing, but their payloads may be laid out differently.
+
+> **Warning:** sending requests that nobody has documented can change settings or put the wheel into Boot Mode. That happened during this research; see [RECOVERY.md](RECOVERY.md). The settings listed below as working have been tried and confirmed. Everything else should be treated as unknown.
+
+## Transports
+
+**PC to hub.** The Universal Hub (USB `346E:0020`) is a composite device:
+
+| Interface | What it is |
+|---|---|
+| `MI_00` | USB serial (CDC) port. This carries all MOZA traffic. |
+| `MI_02`, `MI_03` | HID game controllers, shown as "Universal Hub 1/2". They don't carry any of the wheel's inputs. |
+
+- The baud rate you set on the COM port doesn't matter, because it's a USB CDC port. These tools use 115200 with DTR and RTS enabled.
+- Only one program can hold the port. Pit House and its background services keep it open while they run.
+
+**Hub to wheel.** The cable is RJ11 6P4C. It has two one-way 3.3 V UART lines (hub→wheel and wheel→hub), running at **2,000,000 baud, 8N1, not inverted**. See [HARDWARE.md](HARDWARE.md).
+
+## Frame format
+
+```
+7E  len  grp  dev  payload[len]  chk
+```
+
+- `len` is the number of payload bytes.
+- `chk = (0x0D + sum of every previous byte, including the 7E) & 0xFF`.
+- A **reply** has the group's top bit set (`grp | 0x80`) and the two nibbles of the device byte swapped. For example, a request to `17` is answered from `71`.
+
+Example: the input-state request is `7E 00 44 17 E6`.
+
+## Device IDs
+
+These IDs are as seen from the PC through the hub:
+
+| Device | Request `dev` | Reply `dev` |
+|---|---|---|
+| Hub | `0x12` | `0x21` |
+| Wheel | `0x17` | `0x71` |
+| Display | reached through the wheel with group `0x43` (see below) | |
+
+On the cable itself, the hub's keepalive is addressed to `0x27` (reply from `0x72`). Requests the PC sends to `0x17` are passed through unchanged.
+
+## Groups (wheel, `dev = 0x17`)
+
+| Group | Payload | What it does |
+|---|---|---|
+| `0x01` | empty | **Reboots the wheel.** This is also how to get it out of Boot Mode (see [RECOVERY.md](RECOVERY.md)). Don't send it during normal use. |
+| `0x02`–`0x11` | empty | Identity and version reads. Pit House sends 02, 04, 05, 07, 08, 09, 0F, 10 and 11 when it starts. Group `06` returns 12 bytes that look unique to each device, so don't publish your own. |
+| `0x0E` | `00 <page> <item>` | Parameter read. The reply is `00 <page> <item> v3 v2 v1 v0`, a 32-bit big-endian value. |
+| `0x0E` (from the wheel, unrequested) | `05 <ASCII>` | The wheel's text log: boot messages, parameter-table checks, and setting-change events. Long lines arrive split across frames. |
+| `0x3F` | `<id> ...` | Write a setting. The IDs match [Boxflat's](https://github.com/Lawstorant/boxflat) wheel settings; see below. |
+| `0x40` | `<id> ...` | Read a setting. |
+| `0x43` | `<inner grp> <payload>` | Proxy to the **display** sub-device. The reply comes back as `C3 <inner|0x80> ...`. The display also sends `C3 7C ...` status frames about once a second without being asked. |
+| `0x44` | empty | **Live input state**: 26 bytes; see below. |
+| `0x3D` (hub→wheel, on the cable) | empty | Keepalive, about 30 Hz. The wheel answers with `BD`. |
+
+## Input state: group `0x44`
+
+Send `7E 00 44 17 E6`. The reply is `C4` from `71` with a 26-byte payload. Polling at around 700 Hz through the hub works fine.
+
+| Byte | Meaning |
+|---|---|
+| 0–3 | Rotary switches A–D, position 1–12 |
+| 4–5 | Unknown (0) |
+| 6–9 | Knob step counters: one nibble per direction, counting up and wrapping at 16 |
+| 10–11 | Unknown |
+| 12–17 | Momentary buttons, a 48-bit mask (bit 0 of byte 12 is the first button) |
+| 18 | Always `0x08` |
+| 19 | bit 0: always 1. bit 1: paddle mode is Split. bits 2–5: encoder pulse flags. |
+| 20–23 | Encoder direction counters, one nibble per direction. **In Split mode**, byte 21 is the left clutch and byte 22 the right clutch, each 0–255. |
+| 24 | Always `0x42` (`0x40` was also seen once, just after a reboot) |
+| 25 | Check / sequence byte |
+
+To turn the counters into button presses, track each nibble from one poll to the next. Each step forward (mod 16) is one press.
+
+## Wheel settings that work
+
+| Setting | Write | Read | Notes |
+|---|---|---|---|
+| Paddle mode | `3F 17 03 <m>` | `40 17 03 01`, which returns `03 <m>` | 1 = Buttons, 2 = Combined, 3 = Split. Split is needed for the analog clutch. |
+| LED brightness | `3F 17 1B <g> FF <0-100>` | `40 17 1B <g> FF 01`, which returns `1B <g> FF <v>` | g = 0: RPM LEDs. g = 1: button LEDs. g = 2: flag LEDs. g = 3: unknown, with no visible effect. The default is 80. |
+
+The wheel keeps these settings through power cycles and reboots.
+
+## Telemetry
+
+The wheel and display behind the Universal Hub **did not react** to any telemetry command that is publicly known:
+
+- Boxflat's RPM LED commands, `3F 17 1A ...`
+- the `41 17 FD DE ...` style dash telemetry
+
+Pit House never sends telemetry to this wheel, because it considers it unsupported, so there's no reference traffic to capture. If you find out how the RPM LEDs or the screen are driven, please open an issue.
+
+## Methods
+
+- **ESP32 sniffer.** It listens on both cable lines at 2 Mbaud and prints checksum-validated frames. See [`sniffer/`](../sniffer/).
+- **Single requests through the hub.** Use `tools/moza_send.ps1 -Req "GRP DEV payload..."`, with Pit House closed.
+- **Input mapping.** Use `tools/moza_record.ps1`: it polls `0x44` and groups changes into actions while you press controls one at a time.

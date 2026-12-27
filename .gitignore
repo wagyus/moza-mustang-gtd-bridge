@@ -1,0 +1,14 @@
+# Build output
+bin/
+obj/
+publish/
+*.exe
+*.user
+.vs/
+
+# Captures, logs and scan results from your own hardware: keep them out of the repo
+*.csv
+*.txt
+*.log
+captures/
+!LICENSE
