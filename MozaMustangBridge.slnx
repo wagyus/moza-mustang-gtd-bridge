@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/app/">
+    <Project Path="app/MozaMustangBridge.csproj" />
+  </Folder>
+  <Folder Name="/bridge/">
+    <Project Path="bridge/MozaWheelBridge.csproj" />
+  </Folder>
+  <Folder Name="/core/">
+    <Project Path="core/MozaBridge.Core.csproj" />
+  </Folder>
+</Solution>

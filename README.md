@@ -4,7 +4,8 @@ This project gets a **MOZA Mustang GTD steering wheel (model W20)** working on a
 
 The repo contains:
 
-- **[A vJoy bridge for Windows](bridge/).** It reads the wheel's controls through the hub's serial port and presents them as a vJoy game controller. That gives you 120 buttons plus the analog dual clutch, ready to map in your games.
+- **[A Windows app](app/)** that runs the bridge, shows its log, tests the wheel's inputs, hides the hub's extra gamepads, and changes wheel settings.
+- **[A vJoy bridge](core/)** (also available as a [console version](bridge/)). It reads the wheel's controls through the hub's serial port and presents them as a vJoy game controller. That gives you 120 buttons plus the analog dual clutch, ready to map in your games.
 - **[Protocol notes](docs/PROTOCOL.md).** They cover the MOZA serial framing, the wheel's 26-byte input-state message, and the settings that are confirmed to work.
 - **[A listen-only ESP32 sniffer](sniffer/)** for the 2 Mbaud bus between the hub and the wheel, plus **[wiring notes](docs/HARDWARE.md)**.
 - **[PowerShell tools](tools/)** for sending single requests, recording inputs, and setting LED brightness.
@@ -29,48 +30,80 @@ The input layout described here (buttons, rotaries, clutch bytes) has only been 
 
 | Feature | Status |
 |---|---|
-| All momentary buttons, including the hat switch, the push-and-twist functions, and the TC/BB knobs | Working, vJoy buttons 1–48 |
+| All momentary buttons, including the hat switch, the push-and-twist functions, and the TC/BB knobs | Working, vJoy buttons 1â€“48 |
 | Encoders | Working: one short press per step |
 | Four 12-position rotary switches | Working: one button per position |
 | Analog dual clutch | Working when the wheel's paddle mode is **Split**. Left clutch is RX, right clutch is RY, and Z is the higher of the two. |
-| LED brightness (RPM and button LEDs) | Working, via `tools/moza_brightness.ps1` |
+| LED brightness (RPM and button LEDs) | Working, in the app's Settings page or via `tools/moza_brightness.ps1` |
 | Telemetry on the RPM LEDs and screen | **Not working.** The wheel ignores the telemetry commands that are publicly known. See [PROTOCOL.md](docs/PROTOCOL.md#telemetry). |
 
-## Quick start (vJoy bridge)
+## Quick start (Windows app)
 
 1. Install **[vJoy](https://github.com/BrunnerInnovation/vJoy/releases)**. In *Configure vJoy*, set device 1 to **128 buttons** and enable axes **RX, RY and Z**.
-2. Install the **[.NET 10 SDK](https://dotnet.microsoft.com/download)**, then build:
+2. Install the **[.NET 10 SDK](https://dotnet.microsoft.com/download)**, then build the app:
    ```powershell
-   cd bridge
-   dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+   cd app
+   dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
    ```
-3. **Close Pit House and its background services:** MOZA Pit House, pithouse-backend, MOZADeviceService and MOZA Game Service. Only one program at a time can open the hub's serial port.
-4. Run `bridge\publish\MozaWheelBridge.exe`. It finds the hub's COM port automatically from its USB ID. You can also name the port yourself, for example `MozaWheelBridge.exe COM5`.
-5. For the analog clutch, set the wheel's paddle mode to **Split**. You only need to do this once, because the wheel remembers the setting:
-   ```powershell
-   .\tools\moza_send.ps1 -Port COM5 -Req "3F 17 03 03"
-   ```
+3. Run `app\publish\MozaMustangBridge.exe`.
+   - **Bridge page.** **Start bridge** connects to the hub; it finds the COM port by its USB ID. The wheel icon pulses while it connects and lights up once the wheel answers. The log underneath shows what the bridge is doing.
+   - If Pit House or its services are running, a banner offers to close them. Only one program at a time can open the hub's serial port.
+   - **Hub gamepads.** The two gamepad icons light up when Windows lists the hub's own controllers as gamepads. **Disable hub gamepads** hides them, after one administrator prompt.
+   - **Test Inputs page.** Shows every vJoy button as it fires, the shift paddles (vJoy 49/50), and both clutch axes.
+   - **Settings page.** Port, vJoy device, rotary behaviour and press length, plus auto-start. It also reads and writes the wheel's own settings: paddle mode, RPM LED and button LED brightness.
+4. For the analog clutch, set **Paddle mode** to **Split** under Settings, then **Wheel settings â†’ Apply to wheel**. You only need to do this once, because the wheel remembers it.
 
-Options: `-v` prints the poll rate. `--hold-rotaries` holds the button for the current rotary position instead of sending a short press. `--rotary-steps` adds separate "step up / step down" buttons (105–112) for each rotary.
+App settings are saved in `%AppData%\MozaMustangBridge\settings.json`.
+
+### Console version
+
+`bridge/` is the same bridge without a window:
+
+```powershell
+cd bridge
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+.\publish\MozaWheelBridge.exe [COM5] [-v] [--hold-rotaries] [--rotary-steps] [--hub-gamepads]
+```
+
+Options:
+
+- `-v` prints the poll rate.
+- `--hold-rotaries` holds the button for the current rotary position instead of sending a short press.
+- `--rotary-steps` adds separate "step up / step down" buttons (105â€“112) for each rotary.
+- `--hub-gamepads` prints the state of the hub's game-controller interfaces, then exits.
+
+### Project layout
+
+| Folder | Contents |
+|---|---|
+| `core/` | Shared bridge library: protocol framing, the input mapper, vJoy output, hub gamepad detection, wheel settings |
+| `app/` | WPF app (.NET 10) |
+| `bridge/` | Console bridge |
+| `sniffer/`, `tools/`, `docs/` | ESP32 sniffer, PowerShell tools, protocol and hardware notes |
 
 ### vJoy button layout
 
 | vJoy buttons | Source |
 |---|---|
-| 1–48 | Momentary buttons (bitmask in state bytes 12–17) |
-| 49–56 | Encoder direction counters (state bytes 20–23); a short press for each step |
-| 57–104 | Rotaries A–D, 12 positions each (state bytes 0–3) |
-| 105–112 | Rotary step up/down, only with `--rotary-steps` |
-| 113–120 | Knob step counters (state bytes 6–9); a short press for each step |
+| 1â€“48 | Momentary buttons (bitmask in state bytes 12â€“17) |
+| 49â€“56 | Encoder direction counters (state bytes 20â€“23); a short press for each step |
+| 57â€“104 | Rotaries Aâ€“D, 12 positions each (state bytes 0â€“3) |
+| 105â€“112 | Rotary step up/down, only with `--rotary-steps` |
+| 113â€“120 | Knob step counters (state bytes 6â€“9); a short press for each step |
 | Axes RX / RY / Z | Left clutch / right clutch / combined, in Split mode only |
 
 ### Hiding the hub's own controllers
 
-The Universal Hub also shows up as two HID game controllers ("Universal Hub 1/2"). Games can pick them up as extra, unused devices. `tools\disable_hub_controllers.ps1` disables those two interfaces and leaves the COM port alone. Run it as administrator; one of the interfaces may only be disabled after a restart. To reverse it, re-enable the devices in Device Manager.
+The Universal Hub also shows up as two HID game controllers ("Universal Hub 1/2"). Games can pick them up as extra, unused devices.
+
+- In the app, the Bridge page shows their state and has **Disable hub gamepads** and **Re-enable** buttons.
+- Without the app, run `tools\disable_hub_controllers.ps1` as administrator.
+
+Either way, only the two controller interfaces are disabled, never the COM port. A disable sometimes needs a Windows restart to finish; the app shows this as "Restart Windows to finish". Disabling is tied to the USB port, so if you move the hub to another port the gamepads come back and need disabling again.
 
 ## Status and plans
 
-These are working tools and research, not a finished app yet. A standalone Windows app with a settings UI is planned. Contributions are welcome, especially:
+The Windows app is an early version (0.1). There are no packaged releases yet, so build it from source as shown above. Contributions are welcome, especially:
 
 - captures from other MOZA wheels;
 - anything about how the display or RPM LEDs receive telemetry.

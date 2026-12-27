@@ -1,10 +1,9 @@
-using System.Reflection;
 using System.Runtime.InteropServices;
 
-namespace MozaWheelBridge;
+namespace MozaBridge.Core;
 
 /// <summary>Minimal P/Invoke wrapper for vJoyInterface.dll (vJoy 2.x).</summary>
-static class VJoy
+public static class VJoy
 {
     const string Dll = "vJoyInterface";
 
@@ -36,4 +35,26 @@ static class VJoy
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern bool GetVJDAxisExist(uint id, uint axis);
 
     public static Status GetStatus(uint id) => (Status)GetVJDStatus(id);
+
+    /// <summary>Checks the driver and device, then acquires it. Returns null on success, otherwise a readable reason.</summary>
+    public static string? TryAcquire(uint id)
+    {
+        try
+        {
+            if (!vJoyEnabled()) return "vJoy is not installed or its driver is disabled.";
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
+        {
+            return "vJoy is not installed (vJoyInterface.dll not found). Install vJoy 2.2 or newer.";
+        }
+        switch (GetStatus(id))
+        {
+            case Status.Missing:
+            case Status.Unknown:
+                return $"vJoy device {id} is not configured. Open \"Configure vJoy\", enable device {id} with 128 buttons and axes RX, RY, Z.";
+            case Status.Busy:
+                return $"vJoy device {id} is in use by another program (is another bridge running?).";
+        }
+        return AcquireVJD(id) ? null : $"Could not acquire vJoy device {id}.";
+    }
 }
