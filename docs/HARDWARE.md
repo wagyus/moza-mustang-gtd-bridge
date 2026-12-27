@@ -56,4 +56,4 @@ The output is one checksum-validated frame per line, for example:
 [A  7007038] grp=43 dev=17 | 06
 ```
 
-`tools/esp_log.ps1 -Out capture.txt -Seconds 60 -AllFrames` saves the sniffer's output to a file. Keep your captures out of the repo: they contain device-specific identity bytes, and `.gitignore` already excludes `*.txt` and `*.csv`.
+`tools/esp_log.ps1 -Out capture.txt -Seconds 60 -AllFrames` saves the sniffer's output to a file.
