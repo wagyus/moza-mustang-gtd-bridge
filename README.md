@@ -35,6 +35,7 @@ The input layout described here (buttons, rotaries, clutch bytes) has only been 
 | Four 12-position rotary switches | Working: one button per position |
 | Analog dual clutch | Working when the wheel's paddle mode is **Split**. Left clutch is RX, right clutch is RY, and Z is the higher of the two. |
 | LED brightness (RPM and button LEDs) | Working, in the app's Settings page or via `tools/moza_brightness.ps1` |
+| Button LED colors (12 RGB buttons) | Working, in the app's Settings page. LED-to-button map in [PROTOCOL.md](docs/PROTOCOL.md#button-leds) |
 | Telemetry on the RPM LEDs and screen | **Not working.** The wheel ignores the telemetry commands that are publicly known. See [PROTOCOL.md](docs/PROTOCOL.md#telemetry). |
 
 ## Quick start (Windows app)
@@ -50,7 +51,7 @@ The input layout described here (buttons, rotaries, clutch bytes) has only been 
    - If Pit House or its services are running, a banner offers to close them. Only one program at a time can open the hub's serial port.
    - **Hub gamepads.** The two gamepad icons light up when Windows lists the hub's own controllers as gamepads. **Disable hub gamepads** hides them, after one administrator prompt.
    - **Test Inputs page.** Shows every vJoy button as it fires, the shift paddles (vJoy 49/50), and both clutch axes.
-   - **Settings page.** Port, vJoy device, rotary behaviour and press length, plus auto-start. It also reads and writes the wheel's own settings: paddle mode, RPM LED and button LED brightness.
+   - **Settings page.** Port, vJoy device, rotary behaviour and press length, plus auto-start. It also reads and writes the wheel's own settings: paddle mode, RPM LED and button LED brightness, and the color of each button LED.
 4. For the analog clutch, set **Paddle mode** to **Split** under Settings, then **Wheel settings â†’ Apply to wheel**. You only need to do this once, because the wheel remembers it.
 
 App settings are saved in `%AppData%\MozaMustangBridge\settings.json`.

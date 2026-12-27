@@ -82,7 +82,27 @@ To turn the counters into button presses, track each nibble from one poll to the
 | Paddle mode | `3F 17 03 <m>` | `40 17 03 01`, which returns `03 <m>` | 1 = Buttons, 2 = Combined, 3 = Split. Split is needed for the analog clutch. |
 | LED brightness | `3F 17 1B <g> FF <0-100>` | `40 17 1B <g> FF 01`, which returns `1B <g> FF <v>` | g = 0: RPM LEDs. g = 1: button LEDs. g = 2: flag LEDs. g = 3: unknown, with no visible effect. The default is 80. |
 
-The wheel keeps these settings through power cycles and reboots.
+| Button LED color | `3F 17 1F 01 FF <led> <R> <G> <B>` | `40 17 1F 01 FF <led> 00 00 00`, which returns `1F 01 FF <led> R G B` | A write is echoed back with the stored color. The factory color is `#56F7FC` on every LED; it is a pale cyan that looks white. |
+
+The wheel keeps these settings through power cycles and reboots. The one exception seen so far: button LED brightness went back to its default after the Boot Mode recovery reboot, while paddle mode was kept.
+
+### Button LEDs
+
+The Mustang GTD has 12 RGB button LEDs, six on each side of the wheel. The table maps each LED index to the button it sits under, using the bridge's vJoy button number (as shown on the app's Test Inputs page). Positions are as seen from the seat.
+
+| Position | Left side: button (LED) | Right side: button (LED) |
+|---|---|---|
+| Top, next to the display | 19 (0) | 32 (7) |
+| Middle row, outer | 20 (11) | 33 (8) |
+| Middle row, inner | 21 (10) | 34 (9) |
+| Lower arc, top | 22 (1) | 35 (6) |
+| Lower arc, middle | 23 (2) | 36 (5) |
+| Lower arc, bottom | 24 (3) | 37 (4) |
+
+- LED 12 accepts and stores a color, but nothing visible lights up.
+- Reading LED 13 returns values that don't look like a color, so it's probably past the end.
+- The button LED idle effect reads as `40 17 1D 01` → `1D 01 <e>`; it was `1` (Constant).
+- These command IDs come from [Boxflat](https://github.com/Lawstorant/boxflat) (`wheel-button-color*`, `id: [31, 1, 255, N]`).
 
 ## Telemetry
 

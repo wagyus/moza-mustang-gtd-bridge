@@ -336,6 +336,93 @@
                                    Text="Read the current values first. Works whether the bridge is running or not (Pit House must be closed)."/>
                     </StackPanel>
                 </Border>
+
+                <!-- Button LEDs -->
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Text="BUTTON LEDS (SAVED ON THE WHEEL)" Style="{StaticResource Caption}"/>
+                        <TextBlock Margin="0,6,0,0" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
+                                   Text="The wheel as you see it from the seat. Numbers are the bridge's button numbers, as on Test Inputs. Click buttons to select them, then pick a color."/>
+
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="28"/>
+                                <ColumnDefinition/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Dots are placed in code (MainWindow.Leds.cs). -->
+                            <Canvas x:Name="LedWheel" Width="440" Height="440">
+                                <Ellipse Width="440" Height="440" Stroke="{StaticResource CardBorderBrush}" StrokeThickness="3" Fill="#0D1117"/>
+                                <!-- Dim display at the top, between the two top buttons. -->
+                                <Border Canvas.Left="162" Canvas.Top="84" Width="116" Height="52" CornerRadius="6"
+                                        Background="#0A0D12" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1.5" Opacity="0.8" IsHitTestVisible="False">
+                                    <Border Margin="5" CornerRadius="3" Background="#11161D"/>
+                                </Border>
+                                <!-- Dim horn pad in the middle, only to help find your way around the wheel. -->
+                                <Border Canvas.Left="150" Canvas.Top="165" Width="140" Height="110" CornerRadius="28"
+                                        Background="#161B22" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1.5" Opacity="0.8" IsHitTestVisible="False">
+                                    <Viewbox Width="54" Height="40" Opacity="0.45">
+                                        <Path Stroke="{StaticResource MutedBrush}" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                              Data="M2,10 L9,10 L19,3 L19,25 L9,18 L2,18 Z M24,9 Q27,14 24,19 M28,5 Q33,14 28,23"/>
+                                    </Viewbox>
+                                </Border>
+                            </Canvas>
+
+                            <Grid Grid.Column="2" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="52"/>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="40"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="10"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="18"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="14"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="14"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="4"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="4"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock x:Name="LedSelectionText" Grid.ColumnSpan="3" FontWeight="SemiBold" Text="No buttons selected"/>
+                                <WrapPanel Grid.Row="2" Grid.ColumnSpan="3">
+                                    <Button Content="All" Style="{StaticResource SubtleButton}" Padding="10,3" FontSize="12" Margin="0,0,6,0" Click="LedSelectAll_Click"/>
+                                    <Button Content="Left side" Style="{StaticResource SubtleButton}" Padding="10,3" FontSize="12" Margin="0,0,6,0" Click="LedSelectLeft_Click"/>
+                                    <Button Content="Right side" Style="{StaticResource SubtleButton}" Padding="10,3" FontSize="12" Margin="0,0,6,0" Click="LedSelectRight_Click"/>
+                                    <Button Content="None" Style="{StaticResource SubtleButton}" Padding="10,3" FontSize="12" Click="LedSelectNone_Click"/>
+                                </WrapPanel>
+                                <WrapPanel x:Name="LedPresets" Grid.Row="4" Grid.ColumnSpan="3"/>
+                                <StackPanel Grid.Row="6" Grid.ColumnSpan="3" Orientation="Horizontal">
+                                    <Border x:Name="LedPreview" Width="30" Height="30" CornerRadius="15" Background="#56F7FC" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1"/>
+                                    <TextBox x:Name="LedHexBox" Width="86" Margin="8,0,0,0" VerticalContentAlignment="Center" Text="#56F7FC" KeyDown="LedHexBox_KeyDown" LostFocus="LedHexBox_LostFocus"/>
+                                    <Button Content="Factory" ToolTip="Factory color #56F7FC" Style="{StaticResource SubtleButton}" Margin="8,0,0,0" Click="LedFactory_Click"/>
+                                </StackPanel>
+                                <TextBlock Grid.Row="8" Text="Red" VerticalAlignment="Center"/>
+                                <Slider x:Name="LedR" Grid.Row="8" Grid.Column="1" Maximum="255" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center" ValueChanged="LedRgb_ValueChanged"/>
+                                <TextBlock x:Name="LedRText" Grid.Row="8" Grid.Column="2" TextAlignment="Right" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Row="10" Text="Green" VerticalAlignment="Center"/>
+                                <Slider x:Name="LedG" Grid.Row="10" Grid.Column="1" Maximum="255" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center" ValueChanged="LedRgb_ValueChanged"/>
+                                <TextBlock x:Name="LedGText" Grid.Row="10" Grid.Column="2" TextAlignment="Right" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Row="12" Text="Blue" VerticalAlignment="Center"/>
+                                <Slider x:Name="LedB" Grid.Row="12" Grid.Column="1" Maximum="255" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center" ValueChanged="LedRgb_ValueChanged"/>
+                                <TextBlock x:Name="LedBText" Grid.Row="12" Grid.Column="2" TextAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                            <Button x:Name="ReadLedsButton" Content="Read from wheel" Style="{StaticResource SubtleButton}" Click="ReadLeds_Click"/>
+                            <Button x:Name="ApplyLedsButton" Content="Apply to wheel" Style="{StaticResource AccentButton}" Margin="8,0,0,0" Click="ApplyLeds_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="LedStatus" Margin="0,10,0,0" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
+                                   Text="Read the current colors first. Brightness for these LEDs is under Wheel settings above."/>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </Grid>

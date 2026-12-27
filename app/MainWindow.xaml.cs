@@ -57,6 +57,7 @@ public partial class MainWindow : Window
         VersionText.Text = $"Version {ver?.ToString(3)} · unofficial";
 
         BuildButtonGrid();
+        InitLeds();
         LoadSettingsIntoControls();
 
         engine.Log += line => logQueue.Enqueue(line);
