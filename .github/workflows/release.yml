@@ -60,7 +60,7 @@ jobs:
           - **MozaMustangBridge-$env:TAG-win-x64.exe**: the Windows app. Use this one unless you need the console version.
           - **MozaWheelBridge-console-$env:TAG-win-x64.exe**: the same bridge as a console program.
 
-          - **MozaMustangTelemetry.dll**: the SimHub plugin for the RPM LEDs. The app installs it for you (RPM LEDs page, **Install SimHub plugin**); download it only if you want to copy it into the SimHub folder yourself.
+          - **MozaMustangTelemetry.dll**: the SimHub plugin for the RPM LEDs, which also lets the bridge share the hub with AZOM (for the wheel display). The app installs it for you (RPM LEDs page, **Install SimHub plugin**); download it only if you want to copy it into the SimHub folder yourself.
 
           The exes are single self-contained files, so you don't need to install .NET.
 

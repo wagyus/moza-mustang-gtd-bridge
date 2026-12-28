@@ -11,7 +11,7 @@ namespace MozaMustangTelemetry
     /// Sends RPM, redline and pit limiter data to the MOZA Mustang GTD Bridge app, which drives the wheel's RPM LEDs.
     /// The packet layout is documented in core/TelemetryServer.cs of the bridge repository.
     /// </summary>
-    [PluginDescription("Sends RPM and shift data to the MOZA Mustang GTD Bridge app, which lights the wheel's RPM LEDs.")]
+    [PluginDescription("Sends RPM and shift data to the MOZA Mustang GTD Bridge app, and relays the wheel's buttons to it while AZOM owns the hub.")]
     [PluginAuthor("moza-mustang-gtd-bridge")]
     [PluginName("MOZA Mustang GTD Bridge telemetry")]
     public class MozaTelemetryPlugin : IPlugin, IDataPlugin
@@ -21,6 +21,7 @@ namespace MozaMustangTelemetry
         const int IdleIntervalMs = 500;
 
         UdpClient udp;
+        AzomRelay relay;
         readonly MemoryStream buffer = new MemoryStream(64);
         DateTime lastIdleSent = DateTime.MinValue;
 
@@ -31,6 +32,8 @@ namespace MozaMustangTelemetry
             udp = new UdpClient();
             udp.Connect(Host, Port);
             SimHub.Logging.Current.Info($"MOZA Mustang telemetry: sending to {Host}:{Port}");
+            try { relay = new AzomRelay(); }
+            catch (SocketException ex) { SimHub.Logging.Current.Warn("MOZA Mustang relay disabled: " + ex.Message); }
         }
 
         public void DataUpdate(PluginManager pluginManager, ref GameData data)
@@ -81,6 +84,8 @@ namespace MozaMustangTelemetry
 
         public void End(PluginManager pluginManager)
         {
+            relay?.Dispose();
+            relay = null;
             udp?.Close();
             udp = null;
         }

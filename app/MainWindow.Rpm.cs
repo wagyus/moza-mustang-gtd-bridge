@@ -191,7 +191,8 @@ public partial class MainWindow
         // SimHub status
         var latest = Rpm.Latest;
         bool fresh = latest is { AgeMs: < 1500 };
-        string bridgeNote = engine.State == BridgeState.Ready ? "" : " Start the bridge on the Bridge page to light the LEDs.";
+        string bridgeNote = engine.State != BridgeState.Ready ? " Start the bridge on the Bridge page to light the LEDs."
+            : engine.ThroughAzom ? " Sharing the hub with AZOM: if AZOM also drives the RPM LEDs, switch one of them off." : "";
         if (RpmTestCheck.IsChecked == true)
         {
             SimHubIcon.Level = IconLevel.Pending;

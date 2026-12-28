@@ -30,7 +30,8 @@ public sealed class BridgeEngine : IDisposable
     readonly ConcurrentQueue<PendingRequest> requests = new();
     Thread? thread;
     CancellationTokenSource? cts;
-    volatile MozaLink? link;
+    volatile IMozaLink? link;
+    RelayHub? relay;
     volatile BridgeState state = BridgeState.Stopped;
     volatile string stateDetail = "";
 
@@ -50,6 +51,10 @@ public sealed class BridgeEngine : IDisposable
     /// <summary>Drives the RPM LEDs from telemetry while the bridge is connected.</summary>
     public RpmLeds RpmLeds { get; } = new();
 
+    /// <summary>The relay through AZOM in SimHub, or null if its UDP port couldn't be opened.</summary>
+    public RelayHub? Relay => relay;
+    public bool ThroughAzom => link is RelayLink;
+
     public void Start(BridgeOptions options)
     {
         lock (gate)
@@ -59,6 +64,11 @@ public sealed class BridgeEngine : IDisposable
             cts = new CancellationTokenSource();
             var token = cts.Token;
             SetState(BridgeState.Starting, "Starting the bridge...");
+            if (relay == null)
+            {
+                try { relay = new RelayHub(); }
+                catch (System.Net.Sockets.SocketException) { Info($"AZOM relay unavailable: UDP port {RelayHub.AppPort} is in use (is another copy of the bridge running?)."); }
+            }
             thread = new Thread(() => Run(options, token)) { IsBackground = true, Name = "MOZA bridge", Priority = ThreadPriority.AboveNormal };
             thread.Start();
         }
@@ -99,6 +109,27 @@ public sealed class BridgeEngine : IDisposable
             {
                 while (!ct.IsCancellationRequested)
                 {
+                    // AZOM (in SimHub) drives the wheel's display and needs the hub's port; go through it instead.
+                    if (relay?.AzomLoaded == true)
+                    {
+                        if (!relay.AzomConnected)
+                        {
+                            SetState(BridgeState.WaitingForHub, "AZOM is running in SimHub; waiting for it to connect to the hub...");
+                            ct.WaitHandle.WaitOne(1000);
+                            continue;
+                        }
+                        try { RunSession(new RelayLink(relay), relayed: true, o, output, ct); }
+                        finally
+                        {
+                            link = null;
+                            PollRate = 0;
+                            while (requests.TryDequeue(out var r)) r.Tcs.TrySetResult(null);
+                        }
+                        output.ReleaseAll();
+                        if (!ct.IsCancellationRequested) ct.WaitHandle.WaitOne(500);
+                        continue;
+                    }
+
                     string? port = o.Port ?? HubPort.Find();
                     if (port == null)
                     {
@@ -106,7 +137,7 @@ public sealed class BridgeEngine : IDisposable
                         ct.WaitHandle.WaitOne(2000);
                         continue;
                     }
-                    try { RunSession(port, o, output, ct); }
+                    try { RunSession(new MozaLink(port), relayed: false, o, output, ct); }
                     catch (UnauthorizedAccessException)
                     {
                         SetState(BridgeState.PortBusy, $"{port} is busy. Close Pit House and its services (or another bridge); retrying...");
@@ -122,7 +153,7 @@ public sealed class BridgeEngine : IDisposable
                         while (requests.TryDequeue(out var r)) r.Tcs.TrySetResult(null);
                     }
                     output.ReleaseAll();
-                    if (!ct.IsCancellationRequested) ct.WaitHandle.WaitOne(2000);
+                    if (!ct.IsCancellationRequested) ct.WaitHandle.WaitOne(relay?.AzomLoaded == true ? 100 : 2000);
                 }
             }
             finally
@@ -144,21 +175,38 @@ public sealed class BridgeEngine : IDisposable
         }
     }
 
-    void RunSession(string port, BridgeOptions o, VjoyOutput output, CancellationToken ct)
+    void RunSession(IMozaLink l, bool relayed, BridgeOptions o, VjoyOutput output, CancellationToken ct)
     {
-        using var l = new MozaLink(port);
+        using var _ = l;
+        string where = l.PortName;
         link = l;
         var mapper = new WheelMapper(output, o.HoldRotaries, o.RotarySteps, Info);
         RpmLeds.ResetSession();
-        SetState(BridgeState.WaitingForWheel, $"Connected to the hub on {port}. Waiting for the wheel...");
+        RpmLeds.MinGapMs = relayed ? 33 : 15;
+        SetState(BridgeState.WaitingForWheel, relayed
+            ? $"Connected to the hub through {where}. Waiting for the wheel..."
+            : $"Connected to the hub on {where}. Waiting for the wheel...");
 
         static bool IsState(MozaFrame.Frame f) => f.Payload.Length == 26;
         var sw = Stopwatch.StartNew();
-        long polls = 0, ratePolls = 0, rateAt = 0;
+        long polls = 0, ratePolls = 0, rateAt = 0, lastPollAt = -1000;
         int miss = 0;
+        // Through AZOM, share its write queue politely: about 100 polls a second.
+        int minGapMs = relayed ? 10 : 0, timeoutMs = relayed ? 60 : 30;
 
         while (!ct.IsCancellationRequested)
         {
+            if (relayed && relay?.AzomConnected != true)
+            {
+                SetState(BridgeState.WaitingForHub, "AZOM stopped or lost the hub. Reconnecting...");
+                return;
+            }
+            if (!relayed && relay?.AzomLoaded == true)
+            {
+                Info($"AZOM is running in SimHub: handing {where} over to it and going through AZOM instead.");
+                return;
+            }
+
             while (requests.TryDequeue(out var r))
             {
                 try { r.Tcs.TrySetResult(l.Request(r.Group, r.Device, r.Payload, r.TimeoutMs, r.Match)); }
@@ -167,7 +215,11 @@ public sealed class BridgeEngine : IDisposable
 
             RpmLeds.Service(l);
 
-            var f = l.Request(0x44, 0x17, [], 30, IsState);
+            long wait = lastPollAt + minGapMs - sw.ElapsedMilliseconds;
+            if (wait > 0) { ct.WaitHandle.WaitOne((int)wait); output.Tick(); continue; }
+            lastPollAt = sw.ElapsedMilliseconds;
+
+            var f = l.Request(0x44, 0x17, [], timeoutMs, IsState);
             polls++;
             if (sw.ElapsedMilliseconds - rateAt >= 1000)
             {
@@ -180,13 +232,13 @@ public sealed class BridgeEngine : IDisposable
                 if (++miss == 100)
                 {
                     output.ReleaseAll();
-                    SetState(BridgeState.WaitingForWheel, $"Connected to the hub on {port}, but the wheel isn't answering. Is it plugged into the hub?");
+                    SetState(BridgeState.WaitingForWheel, $"Connected to the hub through {where}, but the wheel isn't answering. Is it plugged into the hub?");
                 }
                 output.Tick();
                 continue;
             }
             miss = 0;
-            if (state != BridgeState.Ready) SetState(BridgeState.Ready, $"Bridging the wheel to vJoy device {o.VjoyId} on {port}.");
+            if (state != BridgeState.Ready) SetState(BridgeState.Ready, $"Bridging the wheel to vJoy device {o.VjoyId} through {where}.");
             mapper.Update(f.Value.Payload);
             output.Tick();
         }
@@ -205,5 +257,5 @@ public sealed class BridgeEngine : IDisposable
 
     void Info(string msg) => Log?.Invoke($"[{DateTime.Now:HH:mm:ss}] {msg}");
 
-    public void Dispose() { Stop(); cts?.Dispose(); }
+    public void Dispose() { Stop(); cts?.Dispose(); relay?.Dispose(); }
 }

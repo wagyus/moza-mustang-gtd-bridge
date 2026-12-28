@@ -107,7 +107,8 @@ public enum RpmScheme { GreenYellowRed, GreenRedBlue }
 public sealed class RpmLeds
 {
     const int StaleMs = 1500;         // no telemetry for this long: hand the LEDs back to the wheel's idle effect
-    const int MinGapMs = 15;          // at most ~66 mask frames a second
+    /// <summary>Minimum time between mask frames: 15 ms on the serial port, more when sharing AZOM's connection.</summary>
+    public int MinGapMs { get; set; } = 15;
     const int KeepAliveMs = 250;      // resend an unchanged mask so the wheel doesn't fall back to idle
 
     readonly Stopwatch clock = Stopwatch.StartNew();
@@ -148,7 +149,7 @@ public sealed class RpmLeds
     /// <summary>Call when the bridge (re)connects: the wheel may have lost the palette.</summary>
     public void ResetSession() { active = false; paletteDirty = true; lastMask = -1; CurrentMask = 0; }
 
-    public void Service(MozaLink link)
+    public void Service(IMozaLink link)
     {
         long now = clock.ElapsedMilliseconds;
         TelemetrySample s; long at; double? test;
@@ -178,7 +179,7 @@ public sealed class RpmLeds
         lastMask = mask; lastSentAt = now; CurrentMask = mask;
     }
 
-    void SendPalette(MozaLink link)
+    void SendPalette(IMozaLink link)
     {
         var pal = Settings.Palette;
         for (int start = 0; start < RpmLedSettings.Count; start += 5)

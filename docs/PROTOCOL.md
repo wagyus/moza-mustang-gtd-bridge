@@ -122,9 +122,17 @@ Other details:
 
 The app's **RPM LEDs** page does all of this from SimHub telemetry, through the plugin in [`simhub-plugin/`](../simhub-plugin/).
 
-### Display: unknown
+### Display: works with AZOM
 
-The display has not reacted to any known dash telemetry, such as the `41 17 FD DE ...` style. Pit House never sends telemetry to this wheel, because it considers it unsupported, so there's no reference traffic to capture. If you find out how the screen is driven, please open an issue.
+The display identifies as hardware RS21-W17-HW, the CS Pro's display module. It uses MOZA's dashboard protocol, which [AZOM's protocol notes](https://github.com/giantorth/AZOM/tree/main/docs/protocol) document:
+
+1. Sessions are opened through the `0x43` tunnel (`7C 00` data, `FC 00` acknowledgements).
+2. The host and display exchange the channel catalog and a tier definition.
+3. The live data stream runs as `43 17 7D 23 32 00 23 32 <flag> 20 <bit-packed channels>`.
+
+The `C3 71 7C 23 ...` frames the display sends about once a second belong to that session layer.
+
+A single `41 17 FD DE` command does nothing on its own, which is why the earlier tests failed. AZOM drives this display successfully. This project doesn't reimplement the protocol; the bridge shares the hub with AZOM instead (see the README).
 
 ## Methods
 

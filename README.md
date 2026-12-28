@@ -5,7 +5,7 @@ This project gets a **MOZA Mustang GTD steering wheel (model W20)** working on a
 The repo contains:
 
 - **[A Windows app](app/)** that runs the bridge, shows its log, tests the wheel's inputs, hides the hub's extra gamepads, changes wheel settings, and drives the 16 RPM LEDs from game telemetry.
-- **[A SimHub plugin](simhub-plugin/)** that sends RPM and shift data from any game SimHub supports to the app.
+- **[A SimHub plugin](simhub-plugin/)** that sends RPM and shift data from any game SimHub supports to the app. It also lets the bridge share the hub with [AZOM](https://github.com/giantorth/AZOM), which drives the wheel's display.
 - **[A vJoy bridge](core/)** (also available as a [console version](bridge/)). It reads the wheel's controls through the hub's serial port and presents them as a vJoy game controller. That gives you 120 buttons plus the analog dual clutch, ready to map in your games.
 - **[Protocol notes](docs/PROTOCOL.md).** They cover the MOZA serial framing, the wheel's 26-byte input-state message, and the settings that are confirmed to work.
 - **[A listen-only ESP32 sniffer](sniffer/)** for the 2 Mbaud bus between the hub and the wheel, plus **[wiring notes](docs/HARDWARE.md)**.
@@ -38,7 +38,7 @@ The input layout described here (buttons, rotaries, clutch bytes) has only been 
 | LED brightness (RPM and button LEDs) | Working, in the app's Settings page or via `tools/moza_brightness.ps1` |
 | Button LED colors (12 RGB buttons) | Working, in the app's Settings page. LED-to-button map in [PROTOCOL.md](docs/PROTOCOL.md#button-leds) |
 | RPM LEDs from game telemetry (all 16) | Working through SimHub and the app's RPM LEDs page: fill patterns (left to right, outside in, inside out), color schemes, shift flash, pit limiter. See [PROTOCOL.md](docs/PROTOCOL.md#telemetry). |
-| Telemetry on the display | **Not working.** The display ignores the dash telemetry commands that are publicly known. |
+| Display (gear, speed, fuel, delta, ...) | Working with [AZOM](https://github.com/giantorth/AZOM) in SimHub, running alongside the bridge. See [Using the wheel's display](#using-the-wheels-display-with-azom). |
 
 ## Quick start (Windows app)
 
@@ -83,7 +83,7 @@ Options:
 | `core/` | Shared bridge library: protocol framing, the input mapper, vJoy output, hub gamepad detection, wheel settings |
 | `app/` | WPF app (.NET 10) |
 | `bridge/` | Console bridge |
-| `simhub-plugin/` | SimHub plugin (.NET Framework 4.8). It builds against your SimHub install; `dist/` holds the release build that the app embeds |
+| `simhub-plugin/` | SimHub plugin (.NET Framework 4.8): telemetry for the RPM LEDs, plus the relay through AZOM. It builds against your SimHub install; `dist/` holds the release build that the app embeds |
 | `sniffer/`, `tools/`, `docs/` | ESP32 sniffer, PowerShell tools, protocol and hardware notes |
 
 ### vJoy button layout
@@ -96,6 +96,16 @@ Options:
 | 105–112 | Rotary step up/down, only with `--rotary-steps` |
 | 113–120 | Knob step counters (state bytes 6–9); a short press for each step |
 | Axes RX / RY / Z | Left clutch / right clutch / combined, in Split mode only |
+
+### Using the wheel's display (with AZOM)
+
+The display runs MOZA's dashboard protocol. Its hardware ID is RS21-W17-HW, the same display module as the CS Pro. [AZOM](https://github.com/giantorth/AZOM), a separate open-source SimHub plugin, already speaks that protocol and drives the display. AZOM needs the hub's serial port for itself, but our plugin lets the two share it:
+
+1. Install AZOM in SimHub, following its own instructions, and our plugin from the app's RPM LEDs page.
+2. Start SimHub. AZOM opens the hub, and our plugin attaches to AZOM's connection.
+3. Start the bridge. It notices AZOM and goes through it, showing *"through AZOM in SimHub"*. If the bridge already held the port, it hands it over by itself.
+
+Buttons, clutch, button LED settings and our RPM LEDs then go through AZOM's connection. Polling runs at about 100 Hz instead of about 700 Hz, to leave room for AZOM's display traffic. For safety, the relay only passes wheel commands in groups `0x44`, `0x40` and `0x3F`. AZOM can drive the RPM LEDs too, so use either AZOM's LED feature or ours, not both. Without AZOM, the bridge uses the serial port directly, as before.
 
 ### Hiding the hub's own controllers
 

@@ -4,7 +4,7 @@ using System.IO.Ports;
 namespace MozaBridge.Core;
 
 /// <summary>Request/reply access to MOZA devices through the Universal Hub's serial port.</summary>
-public sealed class MozaLink : IDisposable
+public sealed class MozaLink : IMozaLink
 {
     readonly SerialPort sp;
     readonly MozaFrame.Parser parser = new();
