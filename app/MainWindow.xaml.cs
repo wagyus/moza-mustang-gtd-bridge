@@ -58,6 +58,7 @@ public partial class MainWindow : Window
 
         BuildButtonGrid();
         InitLeds();
+        InitRpm();
         LoadSettingsIntoControls();
 
         engine.Log += line => logQueue.Enqueue(line);
@@ -479,16 +480,19 @@ public partial class MainWindow : Window
 
     void Nav_Checked(object sender, RoutedEventArgs e)
     {
-        if (BridgePage == null || TestPage == null || SettingsPage == null) return;
+        if (BridgePage == null || TestPage == null || SettingsPage == null || RpmPage == null) return;
         BridgePage.Visibility = sender == NavBridge ? Visibility.Visible : Visibility.Collapsed;
         TestPage.Visibility = sender == NavTest ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = sender == NavSettings ? Visibility.Visible : Visibility.Collapsed;
+        RpmPage.Visibility = sender == NavRpm ? Visibility.Visible : Visibility.Collapsed;
+        if (sender == NavRpm) RefreshPluginStatus();
     }
 
     protected override void OnClosing(CancelEventArgs e)
     {
         uiTimer.Stop();
         slowTimer.Stop();
+        StopRpm();
         engine.Dispose();   // stops the bridge and releases vJoy
         base.OnClosing(e);
     }

@@ -46,6 +46,7 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item out/app/MozaMustangBridge.exe "dist/MozaMustangBridge-$env:TAG-win-x64.exe"
           Copy-Item out/console/MozaWheelBridge.exe "dist/MozaWheelBridge-console-$env:TAG-win-x64.exe"
+          Copy-Item simhub-plugin/dist/MozaMustangTelemetry.dll dist/MozaMustangTelemetry.dll
           Get-ChildItem dist | ForEach-Object { "{0}  {1:N1} MB" -f $_.Name, ($_.Length / 1MB) }
 
       - name: Create release
@@ -59,7 +60,9 @@ jobs:
           - **MozaMustangBridge-$env:TAG-win-x64.exe**: the Windows app. Use this one unless you need the console version.
           - **MozaWheelBridge-console-$env:TAG-win-x64.exe**: the same bridge as a console program.
 
-          Both are single self-contained files, so you don't need to install .NET.
+          - **MozaMustangTelemetry.dll**: the SimHub plugin for the RPM LEDs. The app installs it for you (RPM LEDs page, **Install SimHub plugin**); download it only if you want to copy it into the SimHub folder yourself.
+
+          The exes are single self-contained files, so you don't need to install .NET.
 
           ## Before you start
 
@@ -71,4 +74,4 @@ jobs:
           > These builds are **not code-signed**, so Windows SmartScreen may show "Windows protected your PC". Click **More info**, then **Run anyway**. Or build from source.
           > This is an unofficial project, not affiliated with MOZA Racing.
           "@
-          gh release create $env:TAG dist/*.exe --title "$env:TAG" --notes $notes --target $env:GITHUB_SHA
+          gh release create $env:TAG dist/* --title "$env:TAG" --notes $notes --target $env:GITHUB_SHA

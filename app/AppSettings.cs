@@ -13,6 +13,16 @@ public sealed class AppSettings
     public int PulseMs { get; set; } = 80;
     public bool AutoStart { get; set; }
 
+    // RPM LEDs (telemetry from SimHub)
+    public bool RpmEnabled { get; set; } = true;
+    public List<string>? RpmPalette { get; set; }
+    public double RpmStartPercent { get; set; } = 60;
+    public bool RpmFlashAtRedline { get; set; } = true;
+    public bool RpmPitLimiter { get; set; } = true;
+    public string RpmFill { get; set; } = "LeftToRight";
+    public string RpmArea { get; set; } = "All";
+    public string RpmScheme { get; set; } = "GreenYellowRed";   // or GreenRedBlue, Custom
+
     static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MozaMustangBridge", "settings.json");
 

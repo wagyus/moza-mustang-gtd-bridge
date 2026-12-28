@@ -106,12 +106,25 @@ The Mustang GTD has 12 RGB button LEDs, six on each side of the wheel. The table
 
 ## Telemetry
 
-The wheel and display behind the Universal Hub **did not react** to any telemetry command that is publicly known:
+### RPM LEDs: working
 
-- Boxflat's RPM LED commands, `3F 17 1A ...`
-- the `41 17 FD DE ...` style dash telemetry
+The wheel has **16 RPM LEDs**: 3 on the left (indexes 0–2), 10 across the top (3–12) and 3 on the right (13–15). Live data drives them in two steps. Neither step gets a reply from the wheel.
 
-Pit House never sends telemetry to this wheel, because it considers it unsupported, so there's no reference traffic to capture. If you find out how the RPM LEDs or the screen are driven, please open an issue.
+1. **Palette.** Send `3F 17 19 00` followed by up to five `[index R G B]` entries per frame. Four frames cover all 16 LEDs. Without a palette, the lit LEDs show black, so nothing visible happens.
+2. **Live mask.** Send `3F 17 1A 00 <lo> <hi>`: a 16-bit little-endian mask with one bit per LED (bit 0 = LED 0). Resend it a few times a second, even when nothing changes.
+
+Other details:
+
+- Telemetry mode for the RPM LEDs reads as `40 17 1C 00` → `1C 00 <m>` (0 off, 1 telemetry, 2 static). It was already 1 on this wheel.
+- The wheel's idle effect stops as soon as live data arrives.
+- RPM LED brightness (`1B 00`) applies to live data. At 0, the LEDs stay dark.
+- Boxflat sends the same commands but assumes 10 LEDs and never sends a palette before the mask. That is probably why the first tries with its commands showed nothing.
+
+The app's **RPM LEDs** page does all of this from SimHub telemetry, through the plugin in [`simhub-plugin/`](../simhub-plugin/).
+
+### Display: unknown
+
+The display has not reacted to any known dash telemetry, such as the `41 17 FD DE ...` style. Pit House never sends telemetry to this wheel, because it considers it unsupported, so there's no reference traffic to capture. If you find out how the screen is driven, please open an issue.
 
 ## Methods
 

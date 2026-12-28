@@ -19,6 +19,8 @@
   <ItemGroup>
     <ProjectReference Include="..\core\MozaBridge.Core.csproj" />
     <Resource Include="Assets\wheel.ico" />
+    <!-- The SimHub plugin, built from simhub-plugin/ (Release) and kept in simhub-plugin/dist/. -->
+    <EmbeddedResource Include="..\simhub-plugin\dist\MozaMustangTelemetry.dll" LogicalName="MozaMustangTelemetry.dll" Condition="Exists('..\simhub-plugin\dist\MozaMustangTelemetry.dll')" />
   </ItemGroup>
 
 </Project>

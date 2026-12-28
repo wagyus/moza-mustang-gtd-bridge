@@ -46,5 +46,12 @@ public sealed class MozaLink : IDisposable
         return null;
     }
 
+    /// <summary>Sends a frame without waiting for a reply (live LED data gets none).</summary>
+    public void Send(byte grp, byte dev, byte[] payload)
+    {
+        var req = MozaFrame.Build(grp, dev, payload);
+        sp.BaseStream.Write(req, 0, req.Length);
+    }
+
     public void Dispose() => sp.Dispose();
 }

@@ -4,7 +4,8 @@ This project gets a **MOZA Mustang GTD steering wheel (model W20)** working on a
 
 The repo contains:
 
-- **[A Windows app](app/)** that runs the bridge, shows its log, tests the wheel's inputs, hides the hub's extra gamepads, and changes wheel settings.
+- **[A Windows app](app/)** that runs the bridge, shows its log, tests the wheel's inputs, hides the hub's extra gamepads, changes wheel settings, and drives the 16 RPM LEDs from game telemetry.
+- **[A SimHub plugin](simhub-plugin/)** that sends RPM and shift data from any game SimHub supports to the app.
 - **[A vJoy bridge](core/)** (also available as a [console version](bridge/)). It reads the wheel's controls through the hub's serial port and presents them as a vJoy game controller. That gives you 120 buttons plus the analog dual clutch, ready to map in your games.
 - **[Protocol notes](docs/PROTOCOL.md).** They cover the MOZA serial framing, the wheel's 26-byte input-state message, and the settings that are confirmed to work.
 - **[A listen-only ESP32 sniffer](sniffer/)** for the 2 Mbaud bus between the hub and the wheel, plus **[wiring notes](docs/HARDWARE.md)**.
@@ -30,13 +31,14 @@ The input layout described here (buttons, rotaries, clutch bytes) has only been 
 
 | Feature | Status |
 |---|---|
-| All momentary buttons, including the hat switch, the push-and-twist functions, and the TC/BB knobs | Working, vJoy buttons 1â€“48 |
+| All momentary buttons, including the hat switch, the push-and-twist functions, and the TC/BB knobs | Working, vJoy buttons 1–48 |
 | Encoders | Working: one short press per step |
 | Four 12-position rotary switches | Working: one button per position |
 | Analog dual clutch | Working when the wheel's paddle mode is **Split**. Left clutch is RX, right clutch is RY, and Z is the higher of the two. |
 | LED brightness (RPM and button LEDs) | Working, in the app's Settings page or via `tools/moza_brightness.ps1` |
 | Button LED colors (12 RGB buttons) | Working, in the app's Settings page. LED-to-button map in [PROTOCOL.md](docs/PROTOCOL.md#button-leds) |
-| Telemetry on the RPM LEDs and screen | **Not working.** The wheel ignores the telemetry commands that are publicly known. See [PROTOCOL.md](docs/PROTOCOL.md#telemetry). |
+| RPM LEDs from game telemetry (all 16) | Working through SimHub and the app's RPM LEDs page: fill patterns (left to right, outside in, inside out), color schemes, shift flash, pit limiter. See [PROTOCOL.md](docs/PROTOCOL.md#telemetry). |
+| Telemetry on the display | **Not working.** The display ignores the dash telemetry commands that are publicly known. |
 
 ## Quick start (Windows app)
 
@@ -51,8 +53,9 @@ The input layout described here (buttons, rotaries, clutch bytes) has only been 
    - If Pit House or its services are running, a banner offers to close them. Only one program at a time can open the hub's serial port.
    - **Hub gamepads.** The two gamepad icons light up when Windows lists the hub's own controllers as gamepads. **Disable hub gamepads** hides them, after one administrator prompt.
    - **Test Inputs page.** Shows every vJoy button as it fires, the shift paddles (vJoy 49/50), and both clutch axes.
+   - **RPM LEDs page.** **Install SimHub plugin** copies the plugin into SimHub (one administrator prompt). Restart SimHub and enable *MOZA Mustang GTD Bridge telemetry* when it asks. While the bridge runs, the wheel's RPM LEDs follow the game. Pick a fill pattern, which LEDs to use, a color scheme or your own colors, and where the bar starts. A test slider lets you try it without a game.
    - **Settings page.** Port, vJoy device, rotary behaviour and press length, plus auto-start. It also reads and writes the wheel's own settings: paddle mode, RPM LED and button LED brightness, and the color of each button LED.
-4. For the analog clutch, set **Paddle mode** to **Split** under Settings, then **Wheel settings â†’ Apply to wheel**. You only need to do this once, because the wheel remembers it.
+4. For the analog clutch, set **Paddle mode** to **Split** under Settings, then **Wheel settings, Apply to wheel**. You only need to do this once, because the wheel remembers it.
 
 App settings are saved in `%AppData%\MozaMustangBridge\settings.json`.
 
@@ -70,7 +73,7 @@ Options:
 
 - `-v` prints the poll rate.
 - `--hold-rotaries` holds the button for the current rotary position instead of sending a short press.
-- `--rotary-steps` adds separate "step up / step down" buttons (105â€“112) for each rotary.
+- `--rotary-steps` adds separate "step up / step down" buttons (105–112) for each rotary.
 - `--hub-gamepads` prints the state of the hub's game-controller interfaces, then exits.
 
 ### Project layout
@@ -80,17 +83,18 @@ Options:
 | `core/` | Shared bridge library: protocol framing, the input mapper, vJoy output, hub gamepad detection, wheel settings |
 | `app/` | WPF app (.NET 10) |
 | `bridge/` | Console bridge |
+| `simhub-plugin/` | SimHub plugin (.NET Framework 4.8). It builds against your SimHub install; `dist/` holds the release build that the app embeds |
 | `sniffer/`, `tools/`, `docs/` | ESP32 sniffer, PowerShell tools, protocol and hardware notes |
 
 ### vJoy button layout
 
 | vJoy buttons | Source |
 |---|---|
-| 1â€“48 | Momentary buttons (bitmask in state bytes 12â€“17) |
-| 49â€“56 | Encoder direction counters (state bytes 20â€“23); a short press for each step |
-| 57â€“104 | Rotaries Aâ€“D, 12 positions each (state bytes 0â€“3) |
-| 105â€“112 | Rotary step up/down, only with `--rotary-steps` |
-| 113â€“120 | Knob step counters (state bytes 6â€“9); a short press for each step |
+| 1–48 | Momentary buttons (bitmask in state bytes 12–17) |
+| 49–56 | Encoder direction counters (state bytes 20–23); a short press for each step |
+| 57–104 | Rotaries A–D, 12 positions each (state bytes 0–3) |
+| 105–112 | Rotary step up/down, only with `--rotary-steps` |
+| 113–120 | Knob step counters (state bytes 6–9); a short press for each step |
 | Axes RX / RY / Z | Left clutch / right clutch / combined, in Split mode only |
 
 ### Hiding the hub's own controllers
@@ -104,10 +108,10 @@ Either way, only the two controller interfaces are disabled, never the COM port.
 
 ## Status and plans
 
-The Windows app is an early version (0.1). There are no packaged releases yet, so build it from source as shown above. Contributions are welcome, especially:
+The Windows app is an early version. Ready-made exes are on the [Releases](../../releases) page, or build from source as shown above. Contributions are welcome, especially:
 
 - captures from other MOZA wheels;
-- anything about how the display or RPM LEDs receive telemetry.
+- anything about how the display receives telemetry.
 
 ## License
 

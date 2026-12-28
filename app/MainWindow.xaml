@@ -29,6 +29,7 @@
                 <StackPanel>
                     <RadioButton x:Name="NavBridge" Style="{StaticResource NavButton}" Content="Bridge" Tag="&#xE768;" IsChecked="True" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavTest" Style="{StaticResource NavButton}" Content="Test Inputs" Tag="&#xE7FC;" Checked="Nav_Checked"/>
+                    <RadioButton x:Name="NavRpm" Style="{StaticResource NavButton}" Content="RPM LEDs" Tag="&#xE945;" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavSettings" Style="{StaticResource NavButton}" Content="Settings" Tag="&#xE713;" Checked="Nav_Checked"/>
                 </StackPanel>
             </DockPanel>
@@ -233,6 +234,110 @@
                 </StackPanel>
             </Grid>
         </Grid>
+
+        <!-- ===== RPM LEDs page ===== -->
+        <ScrollViewer x:Name="RpmPage" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="28,24,28,24">
+                <TextBlock Text="RPM LEDs" Style="{StaticResource PageTitle}"/>
+                <TextBlock Margin="0,6,0,0" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                           Text="Lights the wheel's 16 RPM LEDs from game telemetry, using SimHub. The bridge must be running: it owns the hub's port."/>
+
+                <!-- SimHub status -->
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <local:GlowIcon x:Name="SimHubIcon" Width="52" Height="52" Geometry="{StaticResource GamepadGeometry}" LitColor="{StaticResource AccentColor}" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Text="SIMHUB" Style="{StaticResource Caption}"/>
+                            <TextBlock x:Name="SimHubStatus" Margin="0,4,0,0" FontSize="16" FontWeight="SemiBold" Text="Waiting for SimHub" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="SimHubDetail" Margin="0,2,0,0" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="PluginStatus" Margin="0,8,0,0" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <Button x:Name="InstallPluginButton" Content="Install SimHub plugin" Style="{StaticResource AccentButton}" Click="InstallPlugin_Click"/>
+                            <CheckBox x:Name="RpmEnabledCheck" Margin="0,12,0,0" Content="Use telemetry" Checked="RpmSetting_Changed" Unchecked="RpmSetting_Changed"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Live preview -->
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock x:Name="RpmReadout" DockPanel.Dock="Right" Style="{StaticResource Muted}" FontSize="12" FontFamily="Consolas" VerticalAlignment="Center"/>
+                            <TextBlock Text="LIVE (WHAT THE WHEEL IS SHOWING)" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <Border Margin="0,16,0,0" Padding="18,16" CornerRadius="30" Background="#0A0D12" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1" HorizontalAlignment="Center">
+                            <StackPanel x:Name="RpmPreview" Orientation="Horizontal"/>
+                        </Border>
+                        <TextBlock Margin="0,8,0,0" Style="{StaticResource Muted}" FontSize="12" HorizontalAlignment="Center" Text="Click an LED to select it, then pick its color below."/>
+                        <DockPanel Margin="0,18,0,0">
+                            <CheckBox x:Name="RpmTestCheck" DockPanel.Dock="Left" Width="170" Content="Test with slider" VerticalAlignment="Center" Checked="RpmTest_Changed" Unchecked="RpmTest_Changed"/>
+                            <TextBlock x:Name="RpmTestText" DockPanel.Dock="Right" Width="60" TextAlignment="Right" VerticalAlignment="Center" Text="0%"/>
+                            <Slider x:Name="RpmTestSlider" Minimum="0" Maximum="100" VerticalAlignment="Center" ValueChanged="RpmTestSlider_ValueChanged"/>
+                        </DockPanel>
+                        <TextBlock Margin="0,6,0,0" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
+                                   Text="Test mode overrides the game: drag the slider to sweep the LEDs as if the engine were revving (0-100% of SimHub's RPM scale)."/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Settings -->
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Text="BEHAVIOUR" Style="{StaticResource Caption}"/>
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="170"/>
+                                <ColumnDefinition/>
+                                <ColumnDefinition Width="60"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="12"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="12"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="12"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="14"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Fill pattern" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="RpmFillCombo" Grid.Column="1" Width="320" HorizontalAlignment="Left" SelectionChanged="RpmLayout_Changed">
+                                <ComboBoxItem Content="Left to right" Tag="LeftToRight"/>
+                                <ComboBoxItem Content="Right to left" Tag="RightToLeft"/>
+                                <ComboBoxItem Content="Outside in (ends meet in the middle)" Tag="OutsideIn"/>
+                                <ComboBoxItem Content="Inside out (from the middle)" Tag="InsideOut"/>
+                            </ComboBox>
+                            <TextBlock Grid.Row="2" Text="LEDs used" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="RpmAreaCombo" Grid.Row="2" Grid.Column="1" Width="320" HorizontalAlignment="Left" SelectionChanged="RpmLayout_Changed">
+                                <ComboBoxItem Content="All 16 (sides and top)" Tag="All"/>
+                                <ComboBoxItem Content="Top 10 only (sides off)" Tag="TopStrip"/>
+                            </ComboBox>
+                            <TextBlock Grid.Row="4" Text="Color scheme" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal">
+                                <RadioButton x:Name="RpmSchemeGyr" GroupName="RpmScheme" Content="Green, yellow, red" VerticalAlignment="Center" Checked="RpmScheme_Checked"/>
+                                <RadioButton x:Name="RpmSchemeGrb" GroupName="RpmScheme" Content="Green, red, blue (GT3)" Margin="16,0,0,0" VerticalAlignment="Center" Checked="RpmScheme_Checked"/>
+                                <RadioButton x:Name="RpmSchemeCustom" GroupName="RpmScheme" Content="Custom" Margin="16,0,0,0" VerticalAlignment="Center" Checked="RpmScheme_Checked"/>
+                            </StackPanel>
+                            <TextBlock Grid.Row="6" Text="Custom colors" VerticalAlignment="Center"/>
+                            <WrapPanel x:Name="RpmPresets" Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Row="8" Text="First LED lights at" VerticalAlignment="Center"/>
+                            <Slider x:Name="RpmStartSlider" Grid.Row="8" Grid.Column="1" Minimum="0" Maximum="95" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="RpmStart_ValueChanged"/>
+                            <TextBlock x:Name="RpmStartText" Grid.Row="8" Grid.Column="2" TextAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                        <TextBlock Margin="0,6,0,0" Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"
+                                   Text="Schemes color the LEDs in the order they light, so they follow the fill pattern. For custom colors, click LEDs in the live view and pick a color. The bar fills from the start point to the car's redline (SimHub's per-car settings decide where that is)."/>
+                        <CheckBox x:Name="RpmFlashCheck" Margin="0,14,0,0" Content="Flash all LEDs at the shift point (SimHub's redline reached)" Checked="RpmSetting_Changed" Unchecked="RpmSetting_Changed"/>
+                        <CheckBox x:Name="RpmLimiterCheck" Margin="0,10,0,0" Content="Alternate the two halves while the pit limiter is on" Checked="RpmSetting_Changed" Unchecked="RpmSetting_Changed"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
 
         <!-- ===== Settings page ===== -->
         <ScrollViewer x:Name="SettingsPage" Grid.Column="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">

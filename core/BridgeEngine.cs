@@ -47,6 +47,9 @@ public sealed class BridgeEngine : IDisposable
     public bool IsRunning { get { lock (gate) return thread is { IsAlive: true }; } }
     public bool IsConnected => link != null;
 
+    /// <summary>Drives the RPM LEDs from telemetry while the bridge is connected.</summary>
+    public RpmLeds RpmLeds { get; } = new();
+
     public void Start(BridgeOptions options)
     {
         lock (gate)
@@ -146,6 +149,7 @@ public sealed class BridgeEngine : IDisposable
         using var l = new MozaLink(port);
         link = l;
         var mapper = new WheelMapper(output, o.HoldRotaries, o.RotarySteps, Info);
+        RpmLeds.ResetSession();
         SetState(BridgeState.WaitingForWheel, $"Connected to the hub on {port}. Waiting for the wheel...");
 
         static bool IsState(MozaFrame.Frame f) => f.Payload.Length == 26;
@@ -160,6 +164,8 @@ public sealed class BridgeEngine : IDisposable
                 try { r.Tcs.TrySetResult(l.Request(r.Group, r.Device, r.Payload, r.TimeoutMs, r.Match)); }
                 catch (Exception ex) { r.Tcs.TrySetException(ex); throw; }
             }
+
+            RpmLeds.Service(l);
 
             var f = l.Request(0x44, 0x17, [], 30, IsState);
             polls++;
